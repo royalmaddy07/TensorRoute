@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from schemas import InferenceRequest, InferenceResponse
+from app.schemas import InferenceRequest, InferenceResponse
 
 app = FastAPI(
     title="TensorRoute",
