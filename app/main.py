@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from schemas import InferenceRequest, InferenceResponse
 
 app = FastAPI(
     title="TensorRoute",
@@ -16,3 +17,14 @@ async def health_check():
         "status" : "healthy",
         "service" : "TensorRoute"
     }
+
+# this is our main inference api, users will send there request to this api and then the request will be sent to the appropriate
+# LLM after applying the intelligent routing engine
+@app.post("/v1/inference", response_model=InferenceResponse)
+async def inference(request: InferenceRequest):
+    return InferenceResponse(
+        model="mock-model",
+        provider="mock-provider",
+        response=f"recieved request : {request.prompt}",
+        latency_ms=0.0
+    )
