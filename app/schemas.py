@@ -8,3 +8,8 @@ class InferenceResponse(BaseModel):
     provider: str
     response: str
     latency_ms: float
+
+class ModelConfig(BaseModel):
+    id: str
+    provider: str
+    enabled: bool = True

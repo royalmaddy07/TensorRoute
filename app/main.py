@@ -1,12 +1,38 @@
 import time,httpx
+import os
+from dotenv import load_dotenv
+from pathlib import Path
+from contextlib import asynccontextmanager
+from app.registry import ModelRegistry
 from fastapi import FastAPI, HTTPException
 from app.schemas import InferenceRequest, InferenceResponse
-from app.providers import gemini
+from app.providers.gemini import GeminiProvider
+
+load_dotenv()
+gemini = GeminiProvider(
+    api_key=os.environ['GEMINI_API_KEY']
+)
+
+registry = ModelRegistry()
+
+ROOT = Path(__file__).resolve().parent.parent
+
+CONFIG_PATH = ROOT / "config" / "models.yaml"
+
+@asynccontextmanager
+async def lifespan(app : FastAPI):
+    registry.load(CONFIG_PATH)
+    print("Model registry initialized")
+    # code executed during startup -> startup operations
+    yield
+    # code executed after shutdown -> shutdown operations
 
 app = FastAPI(
     title="TensorRoute",
     description="Intelligent AI Model Routing Gateway",
-    version="0.1.0"
+    version="0.1.0",
+    lifespan=lifespan # we are adding this lifespan because model registry should be initialized before our gateway starts 
+    # accepting requests
 )
 
 # why do we need a health endpoint?
@@ -24,13 +50,26 @@ async def health_check():
 # LLM after applying the intelligent routing engine
 @app.post("/v1/inference", response_model=InferenceResponse)
 async def inference(request: InferenceRequest):
+    models = registry.get_all()
+    if not models:
+        raise HTTPException(
+            status_code=503,
+            detail="No Models Available"
+        )
+
+    # at this point -> we will write the code for Intelligent Model Routing engine
+    model = models[0]
+
     start = time.perf_counter()
     # perf_counter() -> is a high performance monotonic clock
     # we will eventually use latency as one of the parameters for evaluation of intelligent model routing
 
     try:
         # currently we are explicitly calling the gemini model, later we will replace this with intelligent model routing engine
-        result = await gemini.generate(request.prompt)
+        result = await gemini.generate(
+            request.prompt, 
+            model.id
+        )
     except httpx.TimeoutException:
         raise HTTPException(
             status_code=504,
@@ -45,8 +84,8 @@ async def inference(request: InferenceRequest):
     latency = (time.perf_counter() - start) * 100
 
     return InferenceResponse(
-        model=gemini.MODEL,
-        provider="gemini",
+        model=model.id,
+        provider=model.provider,
         response=result,
         latency_ms=round(latency, 2)
     )

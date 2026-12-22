@@ -1,0 +1,4 @@
+models:
+  - id: gemini-2.5-flash
+    provider: gemini
+    enabled: true
