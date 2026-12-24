@@ -6,12 +6,8 @@ from contextlib import asynccontextmanager
 from app.registry import ModelRegistry
 from fastapi import FastAPI, HTTPException
 from app.schemas import InferenceRequest, InferenceResponse
-from app.providers.gemini import GeminiProvider
 
 load_dotenv()
-gemini = GeminiProvider(
-    api_key=os.environ['GEMINI_API_KEY']
-)
 
 registry = ModelRegistry()
 
@@ -23,6 +19,13 @@ CONFIG_PATH = ROOT / "config" / "models.yaml"
 async def lifespan(app : FastAPI):
     registry.load(CONFIG_PATH)
     print("Model registry initialized")
+    for model in registry.get_all():
+        print(
+            model.id,
+            model.provider,
+            type(model.adapter).__name__
+        )
+
     # code executed during startup -> startup operations
     yield
     # code executed after shutdown -> shutdown operations
@@ -51,6 +54,7 @@ async def health_check():
 @app.post("/v1/inference", response_model=InferenceResponse)
 async def inference(request: InferenceRequest):
     models = registry.get_all()
+
     if not models:
         raise HTTPException(
             status_code=503,
@@ -58,7 +62,7 @@ async def inference(request: InferenceRequest):
         )
 
     # at this point -> we will write the code for Intelligent Model Routing engine
-    model = models[0]
+    model = models[2]
 
     start = time.perf_counter()
     # perf_counter() -> is a high performance monotonic clock
@@ -66,7 +70,7 @@ async def inference(request: InferenceRequest):
 
     try:
         # currently we are explicitly calling the gemini model, later we will replace this with intelligent model routing engine
-        result = await gemini.generate(
+        result = await model.adapter.generate(
             request.prompt, 
             model.id
         )
@@ -75,7 +79,12 @@ async def inference(request: InferenceRequest):
             status_code=504,
             detail="Provider timed out"
         )
-    except (httpx.HTTPError, ValueError):
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 429:
+            raise HTTPException(
+                status_code=429,
+                detail="Provider rate limit exceeded"
+            )
         raise HTTPException(
             status_code=502,
             detail="Provider request failed"

@@ -1,4 +1,20 @@
 models:
   - id: gemini-2.5-flash
     provider: gemini
+    type: gemini
+    api_key_env: GEMINI_API_KEY
+    enabled: true
+
+  - id: openai/gpt-oss-20b
+    provider: groq
+    type: openai_compatible
+    api_key_env: GROQ_API_KEY
+    base_url: https://api.groq.com/openai/v1
+    enabled: true
+
+  - id: openrouter/free
+    provider: openrouter
+    type: openai_compatible
+    api_key_env: OPENROUTER_API_KEY
+    base_url: https://openrouter.ai/api/v1
     enabled: true

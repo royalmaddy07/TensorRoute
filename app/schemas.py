@@ -12,4 +12,7 @@ class InferenceResponse(BaseModel):
 class ModelConfig(BaseModel):
     id: str
     provider: str
+    type : str
+    api_key_env: str
+    base_url: str | None = None
     enabled: bool = True
